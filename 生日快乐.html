@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes, viewport-fit=cover">
+    <title>🎂 生日快乐 · 点击惊喜</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent; /* 去掉移动端点击灰色背景 */
+        }
+
+        body {
+            min-height: 100vh;
+            background: linear-gradient(145deg, #f9c1d9 0%, #ffe7b0 100%);
+            font-family: 'Segoe UI', 'Helvetica Neue', system-ui, -apple-system, sans-serif;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 12px;
+            user-select: none; /* 禁止选中文字 */
+        }
+
+        /* 整个卡片就是点击区域，填满可视区域，方便点击 */
+        .birthday-card {
+            position: relative;
+            width: 100%;
+            max-width: 420px;  /* 手机端舒适宽度 */
+            aspect-ratio: 9 / 16;  /* 类似手机比例，视觉修长 */
+            background: rgba(255, 240, 245, 0.75);
+            backdrop-filter: blur(8px);
+            border-radius: 48px 48px 32px 32px;
+            box-shadow: 0 30px 40px rgba(0,0,0,0.15), 0 0 0 2px #fff9 inset, 0 0 0 5px #fba9c4 inset;
+            overflow: hidden;  /* 气球、彩带超出隐藏，保持圆角干净 */
+            transition: box-shadow 0.2s;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 24px 16px;
+        }
+
+        /* 被点击时的微反馈 */
+        .birthday-card:active {
+            box-shadow: 0 30px 40px rgba(0,0,0,0.2), 0 0 0 2px #ffe inset, 0 0 0 5px #ff88aa inset;
+            transform: scale(0.99);
+            transition: transform 0.1s, box-shadow 0.1s;
+        }
+
+        /* 背景装饰：浮动的小星星 (静态增加氛围) */
+        .static-decor {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;  /* 保证点击穿透到卡片 */
+            z-index: 1;
+        }
+
+        .static-decor span {
+            position: absolute;
+            color: rgba(255, 255, 180, 0.7);
+            font-size: 24px;
+            animation: float 6s infinite alternate ease-in-out;
+        }
+
+        .static-decor span:nth-child(1) { top: 12%; left: 15%; animation-duration: 5.5s; }
+        .static-decor span:nth-child(2) { top: 70%; left: 85%; font-size: 32px; animation-duration: 7s; opacity: 0.6; }
+        .static-decor span:nth-child(3) { top: 30%; left: 80%; font-size: 28px; animation-duration: 6.2s; }
+        .static-decor span:nth-child(4) { top: 85%; left: 10%; font-size: 36px; animation-duration: 8s; opacity: 0.5; }
+        .static-decor span:nth-child(5) { top: 45%; left: 25%; font-size: 20px; animation-duration: 5s; }
+
+        /* 主要文字内容区域，位于z-index上层可读，但点击仍穿透给卡片（无子元素独立捕获） */
+        .greeting {
+            position: relative;
+            z-index: 10;
+            color: #9b4b6e;
+            text-shadow: 0 4px 8px rgba(255, 215, 215, 0.8);
+            width: 100%;
+            pointer-events: none;  /* 让点击直接作用于卡片 */
+        }
+
+        .greeting h1 {
+            font-size: clamp(3rem, 20vw, 5rem);
+            line-height: 1.1;
+            letter-spacing: 2px;
+            font-weight: 800;
+            background: linear-gradient(135deg, #d4426e, #ab3d5e);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            margin-bottom: 8px;
+            filter: drop-shadow(2px 4px 6px #ffbfbf);
+        }
+
+        .greeting .emoji-big {
+            font-size: 4.5rem;
+            display: block;
+            margin: 10px 0 5px;
+            filter: drop-shadow(0 8px 6px #f9acbc);
+        }
+
+        .greeting p {
+            font-size: 1.5rem;
+            font-weight: 500;
+            color: #bb4f75;
+            background: rgba(255, 255, 255, 0.5);
+            backdrop-filter: blur(4px);
+            display: inline-block;
+            padding: 8px 22px;
+            border-radius: 60px;
+            margin-top: 12px;
+            border: 2px solid #ffbfd6;
+            box-shadow: 0 4px 12px #ffcfcf;
+        }
+
+        .hint-tap {
+            position: absolute;
+            bottom: 20px;
+            left: 0;
+            right: 0;
+            z-index: 20;
+            font-size: 1.1rem;
+            color: #a1496b;
+            background: rgba(255, 235, 240, 0.7);
+            backdrop-filter: blur(10px);
+            padding: 10px 0;
+            margin: 0 20px;
+            border-radius: 40px;
+            font-weight: 500;
+            letter-spacing: 0.5px;
+            border: 1px solid white;
+            pointer-events: none;  /* 让手指可以点到它背后的卡片 */
+            box-shadow: 0 2px 10px rgba(250, 150, 150, 0.3);
+        }
+
+        .hint-tap span {
+            display: inline-block;
+            animation: bounce 1.2s infinite;
+        }
+
+        /* 动态气球 + 彩带容器 (默认隐藏, 点击后显示并带动画) */
+        .floating-elements {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;  /* 不影响卡片点击 */
+            z-index: 30;
+            opacity: 0;           /* 默认不可见 */
+            transition: opacity 0.1s;
+        }
+
+        /* 点击后添加 .active 类，显示所有漂浮物 */
+        .birthday-card.active .floating-elements {
+            opacity: 1;
+        }
+
+        /* 气球通用样式 */
+        .balloon {
+            position: absolute;
+            bottom: -15%;
+            font-size: 2.8rem;
+            filter: drop-shadow(0 -10px 12px rgba(255, 140, 170, 0.5));
+            animation: rise 4s linear forwards;
+            transform-origin: center;
+            white-space: nowrap;
+        }
+
+        /* 彩带/纸屑 */
+        .confetti {
+            position: absolute;
+            top: -20px;
+            font-size: 2rem;
+            animation: fall 3.5s linear forwards;
+            transform: rotate(0deg);
+            opacity: 0.9;
+            filter: drop-shadow(0 0 4px gold);
+        }
+
+        /* 不同的延迟和位置由JS动态生成，这里只做基础动画定义 */
+
+        /* 上升动画 */
+        @keyframes rise {
+            0% {
+                transform: translateY(0) rotate(0deg);
+                opacity: 0.8;
+            }
+            100% {
+                transform: translateY(-120vh) rotate(15deg);
+                opacity: 0;
+            }
+        }
+
+        /* 飘落动画 */
+        @keyframes fall {
+            0% {
+                transform: translateY(0) rotate(0deg);
+                opacity: 1;
+            }
+            100% {
+                transform: translateY(110vh) rotate(360deg);
+                opacity: 0;
+            }
+        }
+
+        /* 小星星浮动 */
+        @keyframes float {
+            0% { transform: translateY(0px) rotate(0deg); }
+            100% { transform: translateY(-25px) rotate(8deg); }
+        }
+
+        /* 手指提示跳动 */
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-6px); }
+        }
+
+        /* 音频控件隐藏 (自动播放策略需要用户手势，我们用点击触发play) */
+        audio {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <!-- 整个卡片就是点击区域，点击后激活效果并播放音乐 -->
+    <div class="birthday-card" id="birthdayCard" tabindex="0" role="button" aria-label="点击播放生日快乐动画和音乐">
+        <!-- 静态背景小星星 (点缀) -->
+        <div class="static-decor">
+            <span>✨</span>
+            <span>🌟</span>
+            <span>⭐</span>
+            <span>💫</span>
+            <span>✨</span>
+        </div>
+
+        <!-- 主要祝福语 (点击穿透) -->
+        <div class="greeting">
+            <div class="emoji-big">🎂🎉</div>
+            <h1>生日快乐</h1>
+            <p>HAPPY BIRTHDAY</p>
+        </div>
+
+        <!-- 底部轻触点按提示 -->
+        <div class="hint-tap">
+            <span>👆</span> 轻点屏幕 开启惊喜 <span>👆</span>
+        </div>
+
+        <!-- 动态气球&彩带容器 — 点击后填充元素 -->
+        <div class="floating-elements" id="floatingContainer"></div>
+
+        <!-- 隐藏的音乐播放器 (通过JS控制) -->
+        <audio id="birthdayAudio" loop preload="auto">
+            <source src="data:audio/mpeg;base64,SUQzBAAAAAABEVRYWFgAAAAtAAADY29tbWVudABHVCAyLjAgVVMgRW5jb2RlciB2Mi4wIChTZXB0IDkgMjAwOCkAAAAtAAADZGVzY3JpcHRpb24AAAAAAC0AAAAATWFkZSB3aXRoIFpTaXBuZSBieSBaU2lwbmUgSW5jLgA=" type="audio/mpeg">
+            <!-- 上述base64只是一个极短的占位静音mp3片段，避免加载失败。下面注释的备用方案 -->
+            <!-- 大部分浏览器会限制自动播放，但点击手势触发play()通常可以。使用一个真实的线上简短生日快乐旋律base64? 但为了可靠，我们用js生成一个简单的振荡器（Web Audio）？-->
+            <!-- 为了简化且优雅：使用Web Audio API 播放简单的生日快乐旋律 (点击后生成) 更可控且不依赖网络。下面采用JS动态合成音符，避免音频文件跨域/无效。 -->
+        </audio>
+
+        <!-- 用一个隐藏的canvas来生成音符? 直接用Web Audio API在点击时播放"生日快乐"旋律 -->
+    </div>
+
+    <script>
+        (function() {
+            const card = document.getElementById('birthdayCard');
+            const container = document.getElementById('floatingContainer');
+            let audioCtx = null;
+            let isActive = false;          // 防止重复点击不断生成新元素（但生成也可以，不过会重叠太多）
+            let clickTimeout = null;        // 节流
+
+            // 预定义一些可爱的气球字符
+            const balloonChars = ['🎈', '🎈', '🎈', '🎈', '🎊', '🎉', '🎂', '🍰', '🧁', '🥳', '🎁', '✨', '💖', '🕯️', '🌟'];
+            // 彩带/纸屑字符
+            const confettiChars = ['🎊', '🎉', '✨', '💫', '⭐', '🌸', '🏵️', '🍬', '🍭', '🌈', '🦋', '💝'];
+
+            // 生成随机数范围
+            const rand = (min, max) => Math.random() * (max - min) + min;
+
+            // 创建气球
+            function createBalloon() {
+                const el = document.createElement('div');
+                el.className = 'balloon';
+                const char = balloonChars[Math.floor(Math.random() * balloonChars.length)];
+                el.textContent = char;
+                // 随机横向位置 (5% ~ 90%)
+                el.style.left = rand(5, 90) + '%';
+                // 随机大小
+                const scale = rand(0.8, 1.8);
+                el.style.fontSize = (scale * 2.5) + 'rem';
+                // 随机动画时长 3s ~ 6s
+                el.style.animationDuration = rand(3.8, 6.5) + 's';
+                // 轻微旋转
+                el.style.transform = `rotate(${rand(-12, 12)}deg)`;
+                return el;
+            }
+
+            // 创建彩带/飘落物
+            function createConfetti() {
+                const el = document.createElement('div');
+                el.className = 'confetti';
+                const char = confettiChars[Math.floor(Math.random() * confettiChars.length)];
+                el.textContent = char;
+                el.style.left = rand(2, 98) + '%';
+                const scale = rand(0.7, 1.6);
+                el.style.fontSize = (scale * 2.2) + 'rem';
+                el.style.animationDuration = rand(3.2, 5.5) + 's';
+                el.style.top = '-10%';  // 从上方开始
+                el.style.transform = `rotate(${rand(-30, 30)}deg)`;
+                return el;
+            }
+
+            // 往容器里添加一批气球和彩带 (每次点击都会追加，并逐渐移除)
+            function addFloatingElements(count = 14) {
+                if (!container) return;
+                // 碎片太多，限制一下数量，避免太卡，同时移除很早的元素(可选)
+                // 简单策略: 如果容器内子元素超过60个，则移除前20个
+                if (container.children.length > 60) {
+                    for (let i = 0; i < 20; i++) {
+                        if (container.firstChild) container.removeChild(container.firstChild);
+                    }
+                }
+
+                for (let i = 0; i < count; i++) {
+                    // 一半气球一半彩带
+                    if (Math.random() > 0.5) {
+                        container.appendChild(createBalloon());
+                    } else {
+                        container.appendChild(createConfetti());
+                    }
+                }
+
+                // 定期清理动画结束的元素 (利用动画结束事件)
+                // 但为了避免监听器过多，可以在创建时绑定一次性事件
+                Array.from(container.children).forEach(el => {
+                    // 如果已经绑定过了就跳过（简单通过属性标记）
+                    if (el.dataset.listener) return;
+                    el.dataset.listener = 'true';
+                    el.addEventListener('animationend', function() {
+                        if (this.parentNode) {
+                            this.parentNode.removeChild(this);
+                        }
+                    }, { once: true });
+                });
+            }
+
+            // 播放生日快乐旋律 (使用 Web Audio API)
+            function playHappyBirthday() {
+                try {
+                    // 如果已有上下文且未关闭，继续使用；否则新建
+                    if (!audioCtx) {
+                        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                    }
+                    
+                    if (audioCtx.state === 'suspended') {
+                        audioCtx.resume().then(() => playTune()).catch(e => console.log('音频启动失败', e));
+                    } else if (audioCtx.state === 'closed') {
+                        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                        audioCtx.resume().then(() => playTune()).catch(e => console.log('音频重建设失败', e));
+                    } else {
+                        playTune();
+                    }
+                } catch (e) {
+                    console.warn('Web Audio 不支持或出错:', e);
+                }
+
+                function playTune() {
+                    if (!audioCtx) return;
+                    const now = audioCtx.currentTime;
+                    const gainNode = audioCtx.createGain();
+                    gainNode.connect(audioCtx.destination);
+                    gainNode.gain.setValueAtTime(0.15, now); // 音量小一点避免刺耳
+                    
+                    // 生日快乐歌简谱： 5 5 6 5 1 7 — 5 5 6 5 2 1 — 5 5 5 3 1 7 6 — 4 4 3 1 2 1 — (半个时值)
+                    // 频率映射:  do=261.6, re=293.7, mi=329.6, fa=349.2, so=392.0, la=440, si=493.9, 高音do=523.2
+                    const notes = [
+                        392.0, 392.0, 440.0, 392.0, 523.2, 493.9,  // 5 5 6 5 1` 7
+                        392.0, 392.0, 440.0, 392.0, 587.3, 523.2,  // 5 5 6 5 2` 1`
+                        392.0, 392.0, 523.2, 440.0, 392.0, 493.9, 466.2, // 5 5 1` 6 5 7 6?  原曲第三句 5 5 5 3 1 7 6 -> 高音do? 我们改用接近的
+                        // 为了好听微调:  5 5 5 3 1 7 6 (低音7? 简谱是中央C?) 这里用中音: 392,392,392,329.6,261.6,493.9? 但7通常493.9,6=440？混乱。用经典频率:
+                        // 用简化的: 第三句: 349.2,349.2,349.2,293.7,261.6,493.9,440 ？ 试试
+                    ];
+                    // 重新整理一个简单可听的版本: 简谱(祝你生日快乐) 
+                    // 5 5 6 5 1 7 -  5 5 6 5 2 1 - 5 5 5 3 1 7 6 - 4 4 3 1 2 1 -
+                    const tune = [
+                        392.0, 0.4, 392.0, 0.4, 440.0, 0.4, 392.0, 0.4, 523.2, 0.6, 493.9, 0.6, // 第一句
+                        392.0, 0.4, 392.0, 0.4, 440.0, 0.4, 392.0, 0.4, 587.3, 0.6, 523.2, 0.8, // 第二句
+                        392.0, 0.4, 392.0, 0.4, 523.2, 0.4, 440.0, 0.4, 392.0, 0.4, 493.9, 0.4, 466.2, 0.8, // 第三句 (7 6 近似)
+                        349.2, 0.4, 349.2, 0.4, 329.6, 0.4, 392.0, 0.4, 293.7, 0.8, 261.6, 1.0   // 最后 4 4 3 5? 2 1 稍改
+                    ];
+                    
+                    let time = now + 0.1; // 稍等0.1s
+                    for (let i = 0; i < tune.length; i += 2) {
+                        const freq = tune[i];
+                        const duration = tune[i+1];
+                        if (freq <= 0) continue;
+                        const osc = audioCtx.createOscillator();
+                        osc.type = 'sine'; // 正弦波柔和
+                        osc.frequency.value = freq;
+                        osc.connect(gainNode);
+                        osc.start(time);
+                        osc.stop(time + duration * 0.9); // 留一点空隙
+                        time += duration;
+                    }
+                }
+            }
+
+            // 点击触发
+            function handleTap() {
+                if (clickTimeout) return; // 简单节流，防止连点生成太多
+
+                // 激活卡片样式 (显示漂浮物)
+                card.classList.add('active');
+                // 每次点击生成一批新气球彩带 (增加欢乐)
+                addFloatingElements(18);  // 一次生成18个左右
+
+                // 播放生日快乐旋律 (每次点击都会重新触发，但Web Audio可以叠加但难听，所以只触发一次; 若已播放则不再重新播放?)
+                // 若希望点击多次音乐不重叠，可加判断。这里简单起见仅当音频未播放或上下文关闭时播放。更好的：如果已经在播放则略? 但我们用简单标志。
+                if (!audioCtx || audioCtx.state === 'closed' || audioCtx.state === 'suspended') {
+                    playHappyBirthday();
+                } else {
+                    // 可以再播一次但可能重叠。可以停止所有然后再启动。为了简化，还是调用playHappyBirthday它会新建振荡器，但会叠加。
+                    // 防止叠加: 可以用一个标志控制同时只有一个旋律。这里我们简单设一个锁。
+                    if (!window._melodyPlaying) {
+                        window._melodyPlaying = true;
+                        playHappyBirthday();
+                        // 5秒后释放锁 (大概旋律结束)
+                        setTimeout(() => { window._melodyPlaying = false; }, 8000);
+                    }
+                }
+
+                // 闪烁效果：短暂移除提示
+                const hint = document.querySelector('.hint-tap');
+                if (hint) {
+                    hint.style.opacity = '0.5';
+                    setTimeout(() => { hint.style.opacity = '1'; }, 200);
+                }
+
+                // 节流: 短时间内多次点击只生效一次生成，但可以少量叠加? 我们用200ms节流
+                clickTimeout = setTimeout(() => {
+                    clickTimeout = null;
+                }, 200);
+            }
+
+            // 绑定点击事件 (兼容移动端click)
+            card.addEventListener('click', handleTap);
+
+            // 预加载一两个元素？不必，点击后添加
+
+            // 清理定时器
+            window.addEventListener('beforeunload', function() {
+                if (audioCtx && audioCtx.close) {
+                    audioCtx.close();
+                }
+            });
+
+            // 移动端有时需要touchstart来获得用户手势，但click已经包含。
+            // 确保WebAudio在用户手势后可以启动
+
+            // 额外touchstart 以更快响应? 但click就够了。
+            // 且因为卡片有:active 样式，touchstart时会直接显示反馈。
+
+            // 解决 iOS 等 Web Audio 需要用户手势 unlock。我们在点击时已经执行了playHappyBirthday，会调用resume。
+            // 为了避免首次点击时音频未初始化，在点击里已经处理了。
+
+            // 为了增加趣味，当用户第一次点击后，我们也生成一些默认元素。
+            // 但主动一点: 页面加载时直接添加少量元素？不想默认太多，保持干净。点击后才狂欢。
+            // 也可以添加一两个隐藏的，不过无所谓。
+
+            // 最后: 如果用户非常想再点，就不断加彩带。
+        })();
+    </script>
+</body>
+</html>
